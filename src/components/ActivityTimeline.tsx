@@ -21,6 +21,8 @@ export interface ExternalEntry {
   author?: string | null
   created_at: string
   tag: TimelineTag
+  /** se existir, mostra a lixeira na entrada (ex.: excluir um andamento pela ficha do cliente) */
+  onDelete?: () => void
 }
 
 interface Entry {
@@ -184,7 +186,7 @@ export function ActivityTimeline({ entityType, entityId, createdAt, createdBy, e
                   const e = m.entry as ExternalEntry
                   const authorName = resolveAuthor(e.author)
                   return (
-                    <div key={`x-${e.id}`} className="flex gap-2.5 min-w-0">
+                    <div key={`x-${e.id}`} className="flex gap-2.5 group/entry min-w-0">
                       <UserAvatar name={authorName || 'SRJUR'} photoUrl={authorName ? null : officeLogo} className="h-6 w-6 text-[10px] mt-0.5 shrink-0" />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -200,6 +202,15 @@ export function ActivityTimeline({ entityType, entityId, createdAt, createdBy, e
                           {authorName ? `${authorName} · ` : ''}{fmtWhen(e.created_at)}
                         </p>
                       </div>
+                      {e.onDelete && (
+                        <button
+                          onClick={e.onDelete}
+                          className="opacity-0 group-hover/entry:opacity-100 transition-opacity p-1 hover:bg-muted rounded shrink-0 h-fit"
+                          title="Excluir"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+                        </button>
+                      )}
                     </div>
                   )
                 }

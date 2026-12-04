@@ -9,7 +9,7 @@ interface Process {
   phase: string; status: string; court: string | null; court_url: string | null
   updated_at: string
 }
-interface Update { id: string; process_id: string; text: string; created_at: string }
+interface Update { id: string; process_id: string; text: string; author?: string | null; created_at: string }
 
 export default function PortalProcessos() {
   const [processes, setProcesses] = useState<Process[]>([])
@@ -84,6 +84,7 @@ export default function PortalProcessos() {
                         <p className="text-xs text-foreground">{u.text}</p>
                         <p className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-1">
                           <Calendar className="h-2.5 w-2.5" />{fmtDate(u.created_at)}
+                          {u.author && <span>· registrado por {u.author}</span>}
                         </p>
                       </div>
                     </div>

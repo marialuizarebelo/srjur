@@ -391,8 +391,8 @@ function generateQualification(c: QualificationSource): string | null {
     const bits: string[] = [c.name.toUpperCase(), nationality]
     if (marital) bits.push(marital)
     if (profession) bits.push(profession)
-    if (cpf) bits.push(`inscrito${feminino ? 'a' : ''} no CPF sob o nº ${cpf}`)
-    if (addr) bits.push(`residente e domiciliado${feminino ? 'a' : ''} na ${addr}`)
+    if (cpf) bits.push(`inscrit${feminino ? 'a' : 'o'} no CPF sob o nº ${cpf}`)
+    if (addr) bits.push(`residente e domiciliad${feminino ? 'a' : 'o'} na ${addr}`)
     if (email) bits.push(`endereço eletrônico ${email}`)
 
     if (bits.length <= 1) return null
@@ -430,8 +430,8 @@ function generateQualification(c: QualificationSource): string | null {
       if (repQualBits.length > 0) repBit += `, ${repQualBits.join(', ')}`
       bits.push(repBit)
       if (repRg) bits.push(`portador${feminino ? 'a' : ''} da Cédula de Identidade RG nº ${repRg}`)
-      if (repCpf) bits.push(`inscrito${feminino ? 'a' : ''} no CPF sob o nº ${repCpf}`)
-      if (repAddr) bits.push(`residente e domiciliado${feminino ? 'a' : ''} na ${repAddr}`)
+      if (repCpf) bits.push(`inscrit${feminino ? 'a' : 'o'} no CPF sob o nº ${repCpf}`)
+      if (repAddr) bits.push(`residente e domiciliad${feminino ? 'a' : 'o'} na ${repAddr}`)
       bits.push(`conforme ${docType} anexo`)
     }
 
@@ -535,6 +535,13 @@ function ClientViewDialog({ client, open, onClose, onEdit, onDelete, onNewTask, 
               ...((updates ?? []).map(u => ({
                 id: `pu-${u.id}`, text: u.text, author: u.author, created_at: u.created_at,
                 tag: { label: 'Andamento', color: '#8577C9' },
+                onDelete: async () => {
+                  if (!confirm('Excluir este andamento do processo?')) return
+                  const { error } = await supabase.from('process_updates').delete().eq('id', u.id)
+                  if (error) { toast.error('Não foi possível excluir: ' + error.message); return }
+                  setActivityExtras(prev => prev.filter(x => x.id !== `pu-${u.id}`))
+                  toast.success('Andamento excluído')
+                },
               }))),
             ])
           })
