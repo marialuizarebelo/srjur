@@ -553,7 +553,7 @@ export function ClientFormDialog({
                   <SelectContent>
                     <SelectItem value="ativo">Ativo</SelectItem>
                     <SelectItem value="inativo">Encerrado</SelectItem>
-                    <SelectItem value="prospecto">Prospecto</SelectItem>
+                    {form.status === 'prospecto' && <SelectItem value="prospecto">Prospecto (antigo — o certo é a etapa Prospecto no CRM)</SelectItem>}
                   </SelectContent>
                 </Select>
               </div>
