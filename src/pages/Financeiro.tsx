@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '@/integrations/supabase/client'
 import { ncStyle, ncGlass } from '@/lib/notionColors'
 import { Card, CardContent } from '@/components/ui/card'
@@ -627,13 +628,16 @@ export default function Financeiro() {
   const now = new Date()
   const [viewMonth, setViewMonth] = useState(now.getMonth())
   const [viewYear, setViewYear] = useState(now.getFullYear())
-  const [viewMode, setViewMode] = useState<'mes' | 'ano' | 'custom'>('mes')
+  // Atalho da ficha do cliente (/financeiro?cliente=ID): já abre filtrado por ele e sem limite de período
+  const [searchParams] = useSearchParams()
+  const clienteDoLink = searchParams.get('cliente')
+  const [viewMode, setViewMode] = useState<'mes' | 'ano' | 'custom'>(clienteDoLink ? 'custom' : 'mes')
   const [gridMode, setGridMode] = useState(false)
   const [customStart, setCustomStart] = useState('')
   const [customEnd, setCustomEnd] = useState('')
   const [activeCard, setActiveCard] = useState<string | null>(null)
   const [typeFilter, setTypeFilter] = useState<'todos' | 'receita' | 'despesa'>('todos')
-  const [clientFilter, setClientFilter] = useState<string>('todos')
+  const [clientFilter, setClientFilter] = useState<string>(clienteDoLink || 'todos')
   const [responsibleFilter, setResponsibleFilter] = useState<string>('todos')
   const [categoryFilter, setCategoryFilter] = useState<string>('todos')
   const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>('todos')
@@ -1712,6 +1716,26 @@ export default function Financeiro() {
                   const isMonthlySplitPreview = numInst > 1 && !isCardLumpSumPreview
                   const gross = parseBRLValue(form.value)
 
+                  // Editando uma parcela que já existe: nada é dividido (o valor é só o desta parcela),
+                  // então em vez da prévia de "parcelamento novo" mostra o número da parcela, que dá pra corrigir.
+                  if (editingId && editingCurrentInstallment != null && numInst > 1) {
+                    return (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                        <div className="space-y-2">
+                          <Label>Esta é a parcela nº</Label>
+                          <Input type="number" min="1" max={numInst} value={editingCurrentInstallment}
+                            onChange={e => {
+                              const n = Math.min(numInst, Math.max(1, parseInt(e.target.value) || 1))
+                              setEditingCurrentInstallment(n)
+                              // o texto "(parcela 3/8)" da descrição acompanha o número
+                              setForm(f => ({ ...f, description: f.description.replace(/\((parcela )?\d+\/\d+\)\s*$/, (_m, p) => `(${p ?? ''}${n}/${numInst})`) }))
+                            }}
+                            className="h-10" />
+                        </div>
+                        <p className="text-xs text-muted-foreground sm:pb-2">O valor acima é só o desta parcela (não é dividido). A lista vai mostrar {editingCurrentInstallment}/{numInst}.</p>
+                      </div>
+                    )
+                  }
                   if (isCardLumpSumPreview) {
                     return (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-xl bg-muted/30">
