@@ -618,6 +618,12 @@ function ClientViewDialog({ client, open, onClose, onEdit, onDelete, onNewTask, 
                 <p className="text-[10px] text-muted-foreground mb-1">Atrasado</p>
                 <p className={`text-base font-bold ${financeiro.overdue > 0 ? 'text-red-600' : 'text-muted-foreground'}`}>{fmtBRL(financeiro.overdue)}</p>
               </div>
+              <button
+                onClick={() => { onClose(); navigate(`/financeiro?cliente=${client.id}`) }}
+                className="col-span-3 flex items-center justify-center gap-1.5 text-xs text-primary hover:underline -mt-1"
+              >
+                <ExternalLink className="h-3 w-3" />Ver todos os lançamentos no Financeiro
+              </button>
             </div>
           )}
 
