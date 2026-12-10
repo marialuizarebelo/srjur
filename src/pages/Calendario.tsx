@@ -470,13 +470,15 @@ export default function Calendario() {
     const isOverdue = ev.type==='prazo' && new Date(ev.date+'T00:00:00') < today && ev.status==='pendente'
     const done = ev.status==='concluida' || ev.status==='cumprido' || ev.status==='publicado'
     const st = isOverdue ? ncStyle('red') : styleOf(ev.subtype ?? ev.type)
-    const personDot = singleProfile?.color ?? (ev.responsibleIds.length > 1 ? '#8577C9' : null)
+    void singleProfile
+    // data-resp-border: borda lateral grossa na cor de quem e responsavel (2+ pessoas = cor do escritorio)
+    const barColor = !calFields.responsavel || ev.responsibleIds.length === 0 ? null : (ev.responsibleIds.length === 1 ? (profilesMap[ev.responsibleIds[0]]?.color ?? '#8577C9') : '#8577C9')
 
     return (
       <DraggableCard id={ev.id} noTouchDrag>
         <div className={`flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-semibold leading-5 cursor-pointer hover:brightness-95 transition-all
           ${done ? 'opacity-40 line-through' : ''}`}
-          style={{ backgroundColor: st.bg, color: st.text, borderColor: `color-mix(in srgb, ${st.dot} 38%, transparent)` }}
+          style={{ backgroundColor: st.bg, color: st.text, borderColor: `color-mix(in srgb, ${st.dot} 38%, transparent)`, ...(barColor ? { borderLeftWidth: 5, borderLeftColor: barColor } : {}) }}
           title={ev.title}
           onClick={e => { e.stopPropagation(); openViewEvent(ev) }}>
           {!mini && ev.type !== 'marketing' && (
@@ -496,7 +498,6 @@ export default function Calendario() {
             {!mini && calFields.horario && ev.time && <span className="mr-1.5 opacity-60 font-normal">{ev.time.slice(0,5)}</span>}
             {ev.title}
           </span>
-          {calFields.responsavel && personDot && <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: personDot }} />}
         </div>
       </DraggableCard>
     )
