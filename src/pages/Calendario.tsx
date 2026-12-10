@@ -470,15 +470,21 @@ export default function Calendario() {
     const isOverdue = ev.type==='prazo' && new Date(ev.date+'T00:00:00') < today && ev.status==='pendente'
     const done = ev.status==='concluida' || ev.status==='cumprido' || ev.status==='publicado'
     const st = isOverdue ? ncStyle('red') : styleOf(ev.subtype ?? ev.type)
-    const personDot = singleProfile?.color ?? (ev.responsibleIds.length > 1 ? '#8577C9' : null)
+    void singleProfile
+    const barColors = calFields.responsavel ? ev.responsibleIds.slice(0, 3).map(id => profilesMap[id]?.color ?? '#8577C9') : []
 
     return (
       <DraggableCard id={ev.id} noTouchDrag>
-        <div className={`flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-semibold leading-5 cursor-pointer hover:brightness-95 transition-all
+        <div className={`relative overflow-hidden flex items-center gap-1.5 rounded-lg border pr-2 ${barColors.length ? 'pl-3' : 'pl-2'} py-0.5 text-[11px] font-semibold leading-5 cursor-pointer hover:brightness-95 transition-all
           ${done ? 'opacity-40 line-through' : ''}`}
           style={{ backgroundColor: st.bg, color: st.text, borderColor: `color-mix(in srgb, ${st.dot} 38%, transparent)` }}
           title={ev.title}
           onClick={e => { e.stopPropagation(); openViewEvent(ev) }}>
+          {barColors.length > 0 && (
+            <span data-resp-bar className="absolute left-0 top-0 bottom-0 w-1 flex flex-col" aria-hidden="true">
+              {barColors.map((c, i) => <i key={i} className="flex-1" style={{ backgroundColor: c }} />)}
+            </span>
+          )}
           {!mini && ev.type !== 'marketing' && (
             <button
               type="button"
@@ -496,7 +502,6 @@ export default function Calendario() {
             {!mini && calFields.horario && ev.time && <span className="mr-1.5 opacity-60 font-normal">{ev.time.slice(0,5)}</span>}
             {ev.title}
           </span>
-          {calFields.responsavel && personDot && <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: personDot }} />}
         </div>
       </DraggableCard>
     )
