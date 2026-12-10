@@ -276,6 +276,16 @@ async function pushItem(conn: any, token: string, sourceTable: 'tasks' | 'deadli
   return { ok: true }
 }
 
+// Evento criado direto no Google não traz o tipo: deduz pelo COMEÇO do título (reunião, audiência, diligência).
+// "Estudo para reunião" não conta (começa com outra palavra). O resto continua "compromisso".
+function inferType(title: string): string {
+  const s = (title ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/^[^a-z0-9]+/, '')
+  if (/^audiencia\b/.test(s)) return 'audiencia'
+  if (/^reuniao\b/.test(s)) return 'reuniao'
+  if (/^diligencia\b/.test(s)) return 'diligencia'
+  return 'compromisso'
+}
+
 // ── Sincronização (pull + push) de uma conexão ───────────────────────────
 async function syncConnection(conn: any) {
   const token = await ensureFreshToken(conn)
@@ -380,7 +390,7 @@ async function syncConnection(conn: any) {
           title: ev.summary ?? '(sem título)',
           description: ev.description ?? null,
           due_date: f.startDate, due_time: f.startTime, end_date: f.endDate, end_time: f.endTime,
-          type: 'compromisso', status: 'pendente',
+          type: inferType(ev.summary ?? ''), status: 'pendente',
           link: ev.htmlLink ?? null,
           responsible_ids: owner.owner_type === 'office' ? [] : [owner.profile_id],
           responsible: owner.owner_type === 'office' ? null : owner.name,
@@ -399,6 +409,15 @@ async function syncConnection(conn: any) {
       if (link.connection_id !== conn.id || !mapsOk) continue
       const task = taskMap!.get(link.source_id)
       if (!task) continue // apagado no sistema: tratado mais abaixo
+      // Itens que vieram do Google como "compromisso" genérico: se o título indica reunião/audiência/diligência, ajusta o tipo.
+      // (só mexe enquanto estiver como "compromisso"; se alguém escolheu outro tipo no sistema, não muda)
+      if (task.type === 'compromisso') {
+        const tipo = inferType(task.title ?? '')
+        if (tipo !== 'compromisso') {
+          const { error: e3 } = await adminClient.from('tasks').update({ type: tipo }).eq('id', task.id)
+          if (!e3) { task.type = tipo; stats.updatedFromGoogle++ }
+        }
+      }
       // Conserto de itens que ficaram com o dono errado: só corrige se ainda estiver exatamente como a leitura
       // antiga gravava (dono = quem leu); se alguém mudou o responsável no sistema, não mexe.
       const lidoPorMim = conn.owner_type === 'office' ? [] : [conn.profile_id]
