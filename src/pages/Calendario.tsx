@@ -475,13 +475,13 @@ export default function Calendario() {
 
     return (
       <DraggableCard id={ev.id} noTouchDrag>
-        <div className={`relative overflow-hidden flex items-center gap-1.5 rounded-lg border pr-2 ${barColors.length ? 'pl-3' : 'pl-2'} py-0.5 text-[11px] font-semibold leading-5 cursor-pointer hover:brightness-95 transition-all
+        <div className={`relative overflow-hidden flex items-center gap-1.5 rounded-lg border pr-2 ${barColors.length ? 'pl-[18px]' : 'pl-2'} py-0.5 text-[11px] font-semibold leading-5 cursor-pointer hover:brightness-95 transition-all
           ${done ? 'opacity-40 line-through' : ''}`}
           style={{ backgroundColor: st.bg, color: st.text, borderColor: `color-mix(in srgb, ${st.dot} 38%, transparent)` }}
           title={ev.title}
           onClick={e => { e.stopPropagation(); openViewEvent(ev) }}>
           {barColors.length > 0 && (
-            <span data-resp-bar className="absolute left-0 top-0 bottom-0 w-1 flex flex-col" aria-hidden="true">
+            <span data-resp-bar className="absolute left-[3px] top-[3px] bottom-[3px] w-[6px] rounded-full overflow-hidden flex flex-col" aria-hidden="true">
               {barColors.map((c, i) => <i key={i} className="flex-1" style={{ backgroundColor: c }} />)}
             </span>
           )}
