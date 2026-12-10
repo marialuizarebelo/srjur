@@ -317,6 +317,24 @@ async function syncConnection(conn: any) {
 
   // ── PULL: TODAS as agendas editáveis do Google → compromissos ──
   const calendars = await listWritableCalendars(token)
+
+  // De quem é cada agenda? Uma conta pode enxergar a agenda de OUTRA pessoa (compartilhada com ela). O que vem
+  // da agenda da Juliana é da Juliana, mesmo lido pela conexão da Malu.
+  const { data: allConns } = await adminClient.from('google_calendar_connections').select('google_email, owner_type, profile_id, profiles(display_name)')
+  const connByEmail = new Map<string, any>()
+  for (const c of allConns ?? []) if (c.google_email) connByEmail.set(String(c.google_email).toLowerCase(), c)
+  const ownConn = { owner_type: conn.owner_type, profile_id: conn.profile_id, name: conn.responsibleName ?? null }
+  function ownerOfCalendar(cal: { id: string; primary: boolean }) {
+    if (cal.primary) return ownConn
+    const id = cal.id.toLowerCase()
+    const other = connByEmail.get(id)
+    if (other) return { owner_type: other.owner_type, profile_id: other.profile_id, name: (other as any).profiles?.display_name ?? null }
+    // agenda pessoal de alguém sem conexão própria: não é de quem a lê → fica no escritório (sem dono)
+    if (id.includes('@') && !id.endsWith('@group.calendar.google.com') && id !== String(conn.google_email ?? '').toLowerCase()) {
+      return { owner_type: 'office', profile_id: null, name: null }
+    }
+    return ownConn
+  }
   const seen = new Map<string, Set<string>>() // agenda → ids de evento vistos
   const calendarNames: string[] = []
 
@@ -354,6 +372,7 @@ async function syncConnection(conn: any) {
       }
 
       ids.add(ev.id)
+      const owner = ownerOfCalendar(cal)
       const key = `${cal.id}|${ev.id}`
       const link = linkByEvent.get(key)
       if (!link) {
@@ -363,8 +382,8 @@ async function syncConnection(conn: any) {
           due_date: f.startDate, due_time: f.startTime, end_date: f.endDate, end_time: f.endTime,
           type: 'compromisso', status: 'pendente',
           link: ev.htmlLink ?? null,
-          responsible_ids: conn.owner_type === 'office' ? [] : [conn.profile_id],
-          responsible: conn.owner_type === 'office' ? null : (conn.responsibleName ?? null),
+          responsible_ids: owner.owner_type === 'office' ? [] : [owner.profile_id],
+          responsible: owner.owner_type === 'office' ? null : owner.name,
         }).select().single()
         if (error || !created) { errors.push({ title: ev.summary ?? '(sem título)', error: error?.message ?? 'não foi possível criar o compromisso' }); continue }
         const nl = {
@@ -380,6 +399,17 @@ async function syncConnection(conn: any) {
       if (link.connection_id !== conn.id || !mapsOk) continue
       const task = taskMap!.get(link.source_id)
       if (!task) continue // apagado no sistema: tratado mais abaixo
+      // Conserto de itens que ficaram com o dono errado: só corrige se ainda estiver exatamente como a leitura
+      // antiga gravava (dono = quem leu); se alguém mudou o responsável no sistema, não mexe.
+      const lidoPorMim = conn.owner_type === 'office' ? [] : [conn.profile_id]
+      const certo = owner.owner_type === 'office' ? [] : [owner.profile_id]
+      const ids0: string[] = task.responsible_ids ?? []
+      if (JSON.stringify(certo) !== JSON.stringify(ids0) && JSON.stringify(ids0) === JSON.stringify(lidoPorMim)) {
+        const { error: e2 } = await adminClient.from('tasks').update({
+          responsible_ids: certo, responsible: owner.owner_type === 'office' ? null : owner.name,
+        }).eq('id', task.id)
+        if (!e2) { task.responsible_ids = certo; stats.updatedFromGoogle++ }
+      }
       const googleChanged = after(ev.updated, link.synced_at)
       const systemChanged = after(task.updated_at, link.synced_at)
       if (googleChanged && !(systemChanged && after(task.updated_at, ev.updated))) {
